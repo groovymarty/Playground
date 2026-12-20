@@ -39,7 +39,7 @@ class WidgetGarden(LayoutHelper, WidgetHelper):
     def make_entry(self, key, **kwargs):
         self.make_label(key)
         var = self.make_var(key, StringVar)
-        var.trace('w', self.on_trace_write)
+        var.trace_add('write', self.on_trace_write)
         widget = ttk.Entry(self.curParent, textvariable=var, **kwargs)
         self.entries[key] = widget
         self.widgets[key] = widget
@@ -55,7 +55,7 @@ class WidgetGarden(LayoutHelper, WidgetHelper):
     def make_combobox(self, key, values, **kwargs):
         self.make_label(key)
         var = self.make_var(key, StringVar)
-        var.trace('w', self.on_trace_write)
+        var.trace_add('write', self.on_trace_write)
         widget = ttk.Combobox(self.curParent, textvariable=var, values=values, **kwargs)
         self.comboboxes[key] = widget
         self.widgets[key] = widget
@@ -70,7 +70,7 @@ class WidgetGarden(LayoutHelper, WidgetHelper):
 
     def make_checkbutton(self, key, **kwargs):
         var = self.make_var(key, BooleanVar)
-        var.trace('w', self.on_trace_write)
+        var.trace_add('write', self.on_trace_write)
         widget = ttk.Checkbutton(self.curParent, text=self.labelText[key], variable=var, **kwargs)
         self.checkbuttons[key] = widget
         self.widgets[key] = widget
@@ -82,7 +82,7 @@ class WidgetGarden(LayoutHelper, WidgetHelper):
     def make_date(self, key):
         self.make_label(key)
         var = self.make_var(key, StringVar)
-        var.trace('w', self.on_trace_write)
+        var.trace_add('write', self.on_trace_write)
         def my_update_error(e, key=key):
             self.update_error(key, e)
         widget = DateChooser(self.curParent, textvariable=var, updateerror=my_update_error)
