@@ -3,8 +3,7 @@
 import os
 from tkinter import *
 from tkinter import ttk
-from PIL import Image
-import ImageTk
+from PIL import Image, ImageTk
 from shoebox import pic
 from shoebox.pxtile import PxTilePic, selectColors
 from tkit.loghelper import LogHelper

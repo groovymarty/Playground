@@ -3,8 +3,7 @@
 import os, shutil
 from tkinter import *
 from tkinter import ttk, messagebox, simpledialog
-from PIL import Image
-import ImageTk
+from PIL import Image, ImageTk
 from shoebox import pic, nails, nailcache, dnd, metacache, contents, finder, px
 from shoebox.dnd import DndItemEnt, DndItemId
 from shoebox.cxfolder import CxFolder
