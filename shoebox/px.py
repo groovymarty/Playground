@@ -4,7 +4,7 @@ import os, shutil
 from tkinter import *
 from tkinter import ttk, messagebox, simpledialog
 from PIL import Image, ImageTk
-from shoebox import pic, nails, nailcache, dnd, metacache, contents, cx
+from shoebox import trash, pic, nails, nailcache, dnd, metacache, contents, cx
 from shoebox.dnd import DndItemEnt
 from shoebox.nailer import Nailer
 from shoebox.sweeper import Sweeper
@@ -135,7 +135,10 @@ class PxFolderDialog(simpledialog.Dialog):
         Label(master, text="Command").grid(row=0, sticky=W)
         options = ["New Folder"]
         if not self.isRoot:
-            options.extend(("Rename Folder", "Delete Folder", "Add Contents"))
+            options.append("Rename Folder")
+            if self.px.can_delete():
+                options.append("Delete Folder")
+            options.append("Add Contents")
             if self.isRated:
                 options.append("Clear Rated")
             else:
@@ -152,16 +155,16 @@ class PxFolderDialog(simpledialog.Dialog):
         self.newName.grid(row=2, column=1, sticky=(W,E))
 
     def apply(self):
-        command = self.command.current()
-        if command == 0:
+        command = self.command.get()
+        if command == "New Folder":
             self.px.do_new_folder(self.newName.get())
-        elif command == 1:
+        elif command == "Rename Folder":
             self.px.do_rename_folder(self.newName.get())
-        elif command == 2:
+        elif command == "Delete Folder":
             self.px.do_delete_folder()
-        elif command == 3:
+        elif command == "Add Contents":
             self.px.do_add_contents()
-        elif command == 4:
+        elif command in ("Set Rated", "Clear Rated"):
             self.px.do_set_folder_rated(not self.isRated)
 
 class Px(LogHelper, WidgetHelper):
@@ -805,28 +808,33 @@ class Px(LogHelper, WidgetHelper):
         else:
             return None
 
+    def can_delete(self):
+        return self.curFolder is not None and not trash.in_trash(self.curFolder.path)
+
     def on_canvas_key(self, event):
         """handle keyboard event for canvas"""
         if event.keycode == 46: #delete key
+            if not self.can_delete():
+                return "break"
             tilesToDelete = [t for t in self.tilesOrder if t.selected == self.curSelectColor]
             if len(tilesToDelete):
-                msg = "{:d} {} items selected, are you sure you want to delete them?".format(
+                msg = "{:d} {} items selected. Move them to Trash?".format(
                     len(tilesToDelete), selectColors[self.curSelectColor])
-                if messagebox.askyesno("Confirm Delete", msg):
+                if messagebox.askyesno("Move to Trash", msg):
                     nDeleted = 0
                     self.get_meta_dict()
                     for tile in tilesToDelete:
                         try:
+                            self.delete_file_in_cur_folder(tile.name)
                             if tile.id:
                                 self.metaDict.remove_meta(tile.id)
-                            self.delete_file_in_cur_folder(tile.name)
                             self.remove_tile(tile, True)
                             nDeleted += 1
                         except RuntimeError as e:
                             self.log_error(str(e))
                     self.metaDict.write()
                     self.forget_meta_dict()
-                    self.set_status("{:d} items deleted".format(nDeleted))
+                    self.set_status("{:d} items moved to Trash".format(nDeleted))
                     self.sweep_out_of_order()
             else:
                 self.set_status("No items selected")
@@ -1527,14 +1535,14 @@ class Px(LogHelper, WidgetHelper):
     def delete_file_in_cur_folder(self, name):
         """delete file in current folder"""
         path = os.path.join(self.curFolder.path, name)
-        self.log_info("Deleting {}".format(path))
         try:
-            os.remove(path)
+            destination = trash.move_to_trash(path)
+            self.log_info("Moved {} to {}".format(path, destination))
             self.nuke_nails(name)
             nailcache.clear_loose_file(path)
             metacache.clear_loose_meta(path)
         except BaseException as e:
-            raise RuntimeError("Delete failed for {}: {}".format(path, str(e)))
+            raise RuntimeError("Move to Trash failed for {}: {}".format(path, str(e)))
 
     def move_file_to_cur_folder(self, oldPath):
         """move file to current folder, return new path"""
@@ -1600,6 +1608,7 @@ class Px(LogHelper, WidgetHelper):
         items = self.canvas.find_withtag(CURRENT)
         if len(items) and items[0] in self.canvasItems:
             self.popMenuTile = self.canvasItems[items[0]]
+            self.popMenu.entryconfigure("Delete", state=NORMAL if self.can_delete() else DISABLED)
             self.popMenu.post(event.x_root, event.y_root)
 
     def on_canvas_doubleclick(self, event):
@@ -1635,17 +1644,19 @@ class Px(LogHelper, WidgetHelper):
 
     def do_delete(self):
         """menu delete"""
-        msg = "Are you sure you want to delete {}?".format(self.popMenuTile.name)
-        if messagebox.askyesno("Confirm Delete", msg):
+        if not self.can_delete():
+            return
+        msg = "Move {} to Trash?".format(self.popMenuTile.name)
+        if messagebox.askyesno("Move to Trash", msg):
             try:
+                self.delete_file_in_cur_folder(self.popMenuTile.name)
                 if self.popMenuTile.id:
                     self.get_meta_dict()
                     self.metaDict.remove_meta(self.popMenuTile.id)
                     self.metaDict.write()
                     self.forget_meta_dict()
-                self.delete_file_in_cur_folder(self.popMenuTile.name)
                 self.remove_tile(self.popMenuTile, True)
-                self.set_status("1 item deleted")
+                self.set_status("1 item moved to Trash")
                 self.sweep_out_of_order()
             except RuntimeError as e:
                 self.log_error(str(e))
@@ -1845,12 +1856,14 @@ class Px(LogHelper, WidgetHelper):
         self.top.title("{} - {}".format(self.myName, self.curFolder.path[2:]))
 
     def do_delete_folder(self):
-        msg = "Are you sure you want to delete '{}' and all files and subfolders it contains?".format(self.curFolder.name)
-        if messagebox.askyesno("Confirm Delete", msg):
+        if not self.can_delete():
+            return
+        msg = "Move '{}' and all its contents to Trash?".format(self.curFolder.name)
+        if messagebox.askyesno("Move to Trash", msg):
             try:
-                shutil.rmtree(self.curFolder.path)
+                destination = trash.move_to_trash(self.curFolder.path)
             except BaseException as e:
-                self.log_error("Remove directory failed for {}: {}".format(self.curFolder.path, str(e)))
+                self.log_error("Move to Trash failed for {}: {}".format(self.curFolder.path, str(e)))
                 return
             self.tree.delete(self.curFolder.iid)
             del self.treeItems[self.curFolder.iid]
@@ -1859,7 +1872,7 @@ class Px(LogHelper, WidgetHelper):
             self.clear_canvas()
             self.canvas.configure(background=self.top.cget('background'))
             self.loaded = False
-            self.log_info("Folder deleted: {}".format(self.curFolder.name), True)
+            self.log_info("Moved folder to {}".format(destination), True)
             self.curFolder = None
             # repaint gray with diagonal line
             self.canvasWidth = 1

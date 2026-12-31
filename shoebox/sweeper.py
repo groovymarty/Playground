@@ -5,7 +5,7 @@ from tkinter import *
 from tkinter import ttk, filedialog, messagebox
 from tkit.widgetgarden import WidgetGarden
 from tkit.direntry import DirEntry
-from shoebox import pic, nailcache, metacache
+from shoebox import trash, pic, nailcache, metacache
 from tkit.loghelper import LogHelper
 
 instances = []
@@ -195,7 +195,7 @@ class Sweeper(LogHelper):
                 break
             elif ent.is_dir():
                 # is a directory, remember for later if recursive
-                if self.recursive:
+                if self.recursive and not trash.is_trash(ent.path):
                    self.foldersToScan.append(Folder(ent, self.curFolder))
             else:
                 ext = os.path.splitext(ent.path)[1].lower()
@@ -289,9 +289,9 @@ class Sweeper(LogHelper):
         """finish processing a folder"""
         if self.deleteList and len(self.deleteList):
             items = "\n".join(name for name, id in self.deleteList)
-            msg = "{:d} items marked for deletion, are you sure you want delete them?\n{}".format(
+            msg = "{:d} items marked for deletion. Move them to Trash?\n{}".format(
                 len(self.deleteList), items)
-            if messagebox.askyesno("Confirm Delete", msg):
+            if messagebox.askyesno("Move to Trash", msg):
                 # delete files
                 for name, id in self.deleteList:
                     self.delete_file(self.curFolder.ent.path, name, id)
@@ -312,11 +312,11 @@ class Sweeper(LogHelper):
     def delete_file(self, folderPath, name, id):
         """delete file and remove from caches"""
         path = os.path.join(folderPath, name)
-        self.log_info("Deleting {}".format(path))
         try:
-            os.remove(path)
+            destination = trash.move_to_trash(path)
+            self.log_info("Moved {} to {}".format(path, destination))
         except BaseException as e:
-            self.log_error("Delete failed for {}: {}".format(path, str(e)))
+            self.log_error("Move to Trash failed for {}: {}".format(path, str(e)))
             return
 
         nailcache.clear_loose_file(path)

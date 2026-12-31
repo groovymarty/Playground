@@ -5,7 +5,7 @@ from tkinter import *
 from tkinter import ttk, filedialog
 from tkit.widgetgarden import WidgetGarden
 from tkit.direntry import DirEntry
-from shoebox import pic, nails, nailcache
+from shoebox import trash, pic, nails, nailcache
 from PIL import Image
 from datetime import datetime
 from tkit.loghelper import LogHelper
@@ -225,7 +225,7 @@ class Nailer(LogHelper):
                     break
                 elif ent.is_dir():
                     # is a directory, remember for later if recursive
-                    if self.recursive:
+                    if self.recursive and not trash.is_trash(ent.path):
                         self.foldersToScan.append(Folder(ent, self.curFolder))
                 elif os.path.splitext(ent.path)[1].lower() in pic.pictureExts:
                     # is a picture, set up size iteration

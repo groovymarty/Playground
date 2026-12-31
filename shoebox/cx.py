@@ -1,10 +1,10 @@
 # shoebox.cx
 
-import os, shutil
+import os
 from tkinter import *
 from tkinter import ttk, messagebox, simpledialog
 from PIL import Image, ImageTk
-from shoebox import pic, nails, nailcache, dnd, metacache, contents, finder, px
+from shoebox import trash, pic, nails, nailcache, dnd, metacache, contents, finder, px
 from shoebox.dnd import DndItemEnt, DndItemId
 from shoebox.cxfolder import CxFolder
 from shoebox.pxtile import PxTilePic, PxTileFile, PxTileFolder, PxTileHole, selectColors
@@ -345,6 +345,8 @@ class Cx(LogHelper, WidgetHelper):
             contFound = False
             for ent in os.scandir(dirEnt.path):
                 if ent.is_dir():
+                    if trash.is_trash(ent.path):
+                        continue
                     child = self.scan_for_contents(ent)
                     if child:
                         children.append(child)
@@ -1320,12 +1322,12 @@ class Cx(LogHelper, WidgetHelper):
         self.top.title("{} - {}".format(self.myName, self.curFolder.path[2:]))
 
     def do_delete_folder(self):
-        msg = "Are you sure you want to delete collection '{}' and all files and subfolders it contains?".format(self.curFolder.name)
+        msg = "Move collection '{}' and all its contents to Trash?".format(self.curFolder.name)
         if messagebox.askyesno("Confirm Delete", msg):
             try:
-                shutil.rmtree(self.curFolder.path)
+                destination = trash.move_to_trash(self.curFolder.path)
             except BaseException as e:
-                self.log_error("Remove directory failed for {}: {}".format(self.curFolder.path, str(e)))
+                self.log_error("Move to Trash failed for {}: {}".format(self.curFolder.path, str(e)))
                 return
             self.tree.delete(self.curFolder.iid)
             del self.treeItems[self.curFolder.iid]
@@ -1334,7 +1336,7 @@ class Cx(LogHelper, WidgetHelper):
             self.clear_canvas()
             self.canvas.configure(background=self.top.cget('background'))
             self.loaded = False
-            self.log_info("Folder deleted: {}".format(self.curFolder.name), True)
+            self.log_info("Moved folder to {}".format(destination), True)
             self.curFolder = None
             # repaint gray with diagonal line
             self.canvasWidth = 1

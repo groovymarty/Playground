@@ -1,7 +1,7 @@
 # shoebox.finder
 
 import os
-from shoebox import pic
+from shoebox import trash, pic
 
 # folder ID to path
 folders = {"": "."}
@@ -40,6 +40,8 @@ def find_file(id, parts=None):
 def refresh_folder(path):
     for ent in os.scandir(path):
         if ent.is_dir():
+            if trash.is_trash(ent.path):
+                continue
             parts = pic.parse_folder(ent.name)
             if parts:
                 folders[parts.id] = ent.path
